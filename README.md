@@ -1,10 +1,34 @@
-# Battery plan card
+# <img src="https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/logo.svg" alt="" width="40" align="top"> Battery plan card
 
-A Home Assistant card that shows what the home battery will do, per quarter hour, until the last
-known price. It shows the purchase price coloured by state, the solar forecast and the expected
-charge. In Dutch it is called "Accuplan".
+A card for the Home Assistant battery automation
+[`accu_dagplan_en_bijplan`](https://github.com/christianvaes/home-assistant/blob/main/automations/accu_dagplan_en_bijplan.yaml)
+(repository `christianvaes/home-assistant`). It shows the plan of that automation: per quarter hour
+whether your Zendure battery charges from the grid, supplies the house, saves its charge or fills up
+on sun, with the price, the solar forecast and the expected charge.
+
+The card only draws what the automation writes. Install the automation first, without it the card
+only shows a message. In Dutch the card is called "Accuplan".
 
 ![Battery plan card, light](https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/card-light.png)
+
+## What it shows
+
+- **Price chart:** the purchase price per quarter hour. Each bar has the colour of what the battery
+  does in that quarter. The dashed line is the charge limit of that day.
+- **Sun chart:** the Solcast forecast in kW, with a band from the low to the high estimate.
+- **Charge chart:** the expected charge of the battery in percent.
+- **The line above the charts:** what the battery does now and until when, with the price, the sun
+  and the charge.
+
+| colour | state | what the battery does |
+|---|---|---|
+| blue | Charging from the grid | charges in one of the cheapest quarters |
+| green | Supplying the house | covers the house |
+| grey | Saving | keeps its charge for a more expensive quarter, the house runs on the grid or the sun |
+| yellow | Charging on sun | fills up with solar surplus |
+| orange | Sun to the grid | lets solar go to the grid and fills up in cheaper sunny quarters later |
+| red | Battery empty | is empty, the house buys from the grid |
+| purple | Device on | does not discharge while an excluded appliance runs |
 
 ## Requires
 
