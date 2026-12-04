@@ -12,12 +12,14 @@ function byStart(list, key) {
   return map;
 }
 
-// Everything the three charts need, one value per quarter.
+// Everything the three charts need, one value per quarter. solar is what the plan counts on (the Solcast estimate
+// times the solar factor from the helper), solcast the estimate itself. The band stays the range Solcast gives.
 export function buildSeries(plan, priceAttrs, solarToday, solarTomorrow, hours, tz) {
   const quarters = hours ? plan.quarters.slice(0, Math.max(1, Math.round(hours * 4))) : plan.quarters;
   const prices = byStart([...(priceAttrs?.raw_today || []), ...(priceAttrs?.raw_tomorrow || [])], 'start');
   const sun = byStart([...(solarToday || []), ...(solarTomorrow || [])], 'period_start');
-  const s = { t: [], price: [], stand: [], soc: [], solar: [], solarLo: [], solarHi: [], chargeLimit: [] };
+  const s = { t: [], price: [], stand: [], soc: [], solar: [], solcast: [], solarLo: [], solarHi: [], chargeLimit: [] };
+  const factor = plan.solarFactor ?? 1;
   const days = [];
   const limitPerDay = new Map();
   for (const q of quarters) {
@@ -29,7 +31,8 @@ export function buildSeries(plan, priceAttrs, solarToday, solarTomorrow, hours, 
     s.price.push(price);
     s.stand.push(q.stand);
     s.soc.push(q.soc);
-    s.solar.push(z?.pv_estimate ?? 0);
+    s.solcast.push(z?.pv_estimate ?? 0);
+    s.solar.push((z?.pv_estimate ?? 0) * factor);
     s.solarLo.push(z?.pv_estimate10 ?? z?.pv_estimate ?? 0);
     s.solarHi.push(z?.pv_estimate90 ?? z?.pv_estimate ?? 0);
     days.push(day);

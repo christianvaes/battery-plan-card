@@ -25,8 +25,8 @@ Features:
 
 - **Price chart** with a bar per quarter hour in the colour of what the battery does, and per day the
   charge limit: the price of the most expensive quarter it charges from the grid.
-- **Sun chart** with the Solcast forecast and its margin, and a **charge chart** with the expected
-  charge. The charge of now comes from the battery itself.
+- **Sun chart** with the solar power the plan counts on and the range of the Solcast forecast, and a
+  **charge chart** with the expected charge. The charge of now comes from the battery itself.
 - **What is coming in one line**, for example "charges tomorrow 03:00–06:00 to 48 % · full 12:30 · empty 21:45".
   It also says when the Zendure package will not charge from the grid because the spread is too low, and that
   the prices for tomorrow come around 13:00.
@@ -41,7 +41,7 @@ You need:
 
 - A Zendure battery with the [Zendure zenSDK package](https://github.com/Gielz1986/Zendure-HA-zenSDK) by Gielz1986.
 - The automation [`accu_dagplan_en_bijplan.yaml`](https://github.com/christianvaes/home-assistant/blob/main/automations/accu_dagplan_en_bijplan.yaml),
-  version 20261204 or later.
+  version 20261204.2 or later.
 - [Nordpool](https://github.com/custom-components/nordpool/) with prices per quarter hour.
 - [Solcast](https://github.com/BJReplay/ha-solcast-solar), optional.
 - Home Assistant 2026.11.0 or newer. On older versions, use HACS.
@@ -55,7 +55,7 @@ You need:
 2. Create a text helper under *Settings → Devices & services → Helpers → Create helper → Text*.
    Name it **Accu verwachting** and set the maximum length to **255**. The name is Dutch, like the
    automation. It gives the entity `input_text.accu_verwachting`.
-3. Paste the automation, version 20261204 or later. Within 15 minutes the helper holds a plan.
+3. Paste the automation, version 20261204.2 or later. Within 15 minutes the helper holds a plan.
 4. Add the card to a dashboard. It has a visual editor. The shortest YAML:
 
 ```yaml
@@ -83,7 +83,7 @@ All optional.
 
 | option | default | what it does |
 |---|---|---|
-| `title` | Battery plan / Accuplan | the title of the card, `title: ""` in YAML for none |
+| `title` | none | the title of the card. A new card gets Battery plan or Accuplan, clear it for none |
 | `helper` | `input_text.accu_verwachting` | another text helper, if you renamed it |
 | `battery_soc` | `sensor.zendure_2400_ac_laadpercentage` | the battery charge sensor, for the charge of now |
 | `solar_today` | found by itself | the Solcast forecast sensor for today |
@@ -104,8 +104,12 @@ All optional.
 
 - The dashed horizontal line in the price chart is the charge limit of that day. The dashed vertical
   line is midnight.
-- The light band around the sun line is the margin of the forecast, from the low to the high estimate
+- The sun line is the solar power the plan counts on. The automation takes a share of the Solcast
+  estimate, `zon_zekerheid`, 80 % by default. The chart says so in its corner. Above the charts the line shows both,
+  for example "sun 1.0 kW (Solcast 1.2)".
+- The light band around the sun line is the range of the forecast, from the low to the high estimate
   of Solcast.
+- "Full" is the maximum charge set in the zenSDK package, also when that is below 100 %.
 - Point at or drag over the charts to see a quarter. With a mouse it goes back to now when you leave
   the charts. On a phone, tap the line above the charts or wait 8 seconds.
 - States that do not occur in the plan are dimmed in the legend. "Device on" only appears when an
@@ -133,6 +137,7 @@ All optional.
 | Waiting for the automation | wait up to 15 minutes, the automation writes the plan every quarter |
 | Still no plan in … | check the traces of the automation, and whether Nordpool gives prices per quarter hour |
 | Price sensor … not found | the price sensor named in the plan is missing, check the Nordpool and zenSDK entities |
+| The plan in … has a format this card cannot read | update the card in the Marketplace and paste the latest version of the automation |
 | "Outdated" next to the time | the plan is 30 minutes old or more, the automation did not run, check its traces |
 
 ## Removing the card

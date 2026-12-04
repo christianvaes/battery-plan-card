@@ -73,7 +73,8 @@
     $('wrap').style.maxWidth = `${$('width').value}px`;
     $('w').textContent = $('width').value;
     const hours = Number($('hours').value);
-    card.setConfig(hours ? { hours } : {});
+    const title = new URLSearchParams(location.search).get('title');
+    card.setConfig({ ...(hours ? { hours } : {}), ...(title ? { title } : {}) });
     const { hass, now } = makeHass($('sample').value, { variant: $('variant').value, dark, language: $('lang').value, timeFormat: $('time').value });
     fixed = now;
     card.hass = hass;

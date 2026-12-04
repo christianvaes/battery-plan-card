@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { pickMessage, isStale } from '../src/messages.js';
 
 const NOW = Date.parse('2026-12-04T19:20:00+01:00');
-const PLAN = '1|2026-12-04T19:15:00+01:00|sensor.dynamisch_nordpool|一佨';
+const PLAN = '2|s=2026-12-04T19:15:00+01:00|p=sensor.dynamisch_nordpool|z=0.8|m=100|q=一佨';
 const helper = (state, max = 255, changedMinAgo = 5) => ({
   entity_id: 'input_text.accu_verwachting', state, attributes: { max },
   last_changed: new Date(NOW - changedMinAgo * 60000).toISOString(),
@@ -23,6 +23,12 @@ test('empty or unknown helper: wait, and after 30 minutes check', () => {
   assert.equal(pickMessage(hass({ 'input_text.accu_verwachting': helper(''), ...price }), {}, NOW), 'msg_waiting');
   assert.equal(pickMessage(hass({ 'input_text.accu_verwachting': helper('unknown'), ...price }), {}, NOW), 'msg_waiting');
   assert.equal(pickMessage(hass({ 'input_text.accu_verwachting': helper('', 255, 31) }), {}, NOW), 'msg_check');
+});
+
+test('a plan in another format version asks to update the card and the automation', () => {
+  const old = '1|2026-12-04T19:15:00+01:00|sensor.dynamisch_nordpool|一佨';
+  assert.equal(pickMessage(hass({ 'input_text.accu_verwachting': helper(old), ...price }), {}, NOW), 'msg_old_format');
+  assert.equal(pickMessage(hass({ 'input_text.accu_verwachting': helper('hallo'), ...price }), {}, NOW), 'msg_waiting');
 });
 
 test('price sensor from the helper is missing', () => {

@@ -1,13 +1,13 @@
 import {
   Chart, BarController, BarElement, LineController, LineElement, PointElement, CategoryScale, LinearScale, Filler,
 } from 'chart.js';
-import { parsePlan, currentPlan } from './plan.js';
+import { parsePlan, planHeader, currentPlan } from './plan.js';
 import { DEFAULT_HELPER, findHelper, findSolar } from './discover.js';
 import { buildSeries, blockEnd, withLiveSoc } from './series.js';
 import { axisLabels } from './axis.js';
 import { t } from './i18n.js';
 import { local } from './tz.js';
-import { pickMessage, isStale } from './messages.js';
+import { pickMessage, isStale, WAIT } from './messages.js';
 import { cardTitle, checkConfig, configForm } from './config.js';
 import { isTouch } from './input.js';
 import { chargeWindows, fullAt, emptyAt, saveFor, sunLater, spreadNotes } from './summary.js';
@@ -62,8 +62,8 @@ const CSS = `
 `;
 
 class BatteryPlanCard extends HTMLElement {
-  static getStubConfig() {
-    return {};
+  static getStubConfig(hass) {
+    return { title: t(hass?.language, 'title') };
   }
 
   // HA's built-in form editor, with labels in the language of the page
@@ -161,11 +161,13 @@ class BatteryPlanCard extends HTMLElement {
     }
     const { helper, solar } = this._ids;
     const helperState = helper ? s[helper] : undefined;
-    const priceEntity = helperState?.state?.split('|', 3)[2]; // the header is enough; parsing the whole plan is for _render
-    return [helper, helperState, priceEntity && s[priceEntity], solar.today && s[solar.today], solar.tomorrow && s[solar.tomorrow],
+    const head = planHeader(helperState?.state); // the header is enough; parsing the whole plan is for _render
+    // without a plan, "still no plan" starts 30 minutes after the helper last changed, not at a quarter boundary
+    const waitOver = helperState && !head ? now - Date.parse(helperState.last_changed) > WAIT : false;
+    return [helper, helperState, head?.p && s[head.p], solar.today && s[solar.today], solar.tomorrow && s[solar.tomorrow],
       s[this._config.battery_soc || SOC_SENSOR], s['sensor.dynamisch_spread_indicatie_nom'], s['sensor.dynamisch_spread_indicatie_nom_morgen'],
       s['input_number.dynamisch_minimale_spread'], hass.themes?.darkMode, hass.themes?.theme, hass.language, hass.locale,
-      Math.floor(now / 900000)];
+      Math.floor(now / 900000), waitOver];
   }
 
   _solarIds(hass, now) {
@@ -205,6 +207,13 @@ class BatteryPlanCard extends HTMLElement {
       .format(new Date(ms));
   }
 
+  // a time of day without a date, such as 13:00, in the time format of the user
+  _clock(hour, minute) {
+    const h12 = this._hour12();
+    return new Intl.DateTimeFormat(this._lang(), { hour: h12 ? 'numeric' : '2-digit', minute: '2-digit', hour12: h12, timeZone: 'UTC' })
+      .format(new Date(Date.UTC(2000, 0, 1, hour, minute)));
+  }
+
   _axisText(text) {
     if (text === 'now' || text === 'tomorrow') return this._txt(text);
     if (!this._hour12()) return text;
@@ -233,7 +242,7 @@ class BatteryPlanCard extends HTMLElement {
 
   _render(now) {
     const hass = this._hass;
-    this._el.name.textContent = cardTitle(this._config, this._lang());
+    this._el.name.textContent = cardTitle(this._config);
     this._el.name.parentElement.classList.toggle('compact', !this._el.name.textContent);
     const msg = pickMessage(hass, this._config, now);
     const helper = findHelper(hass.states, this._config.helper);
@@ -263,6 +272,8 @@ class BatteryPlanCard extends HTMLElement {
     this._s = withLiveSoc(buildSeries(plan, priceAttrs, det(solar.today), det(solar.tomorrow), Number(this._config.hours) || undefined, tz),
       hass.states[this._config.battery_soc || SOC_SENSOR]?.state);
     this._hasSun = Boolean(solar.today || solar.tomorrow);
+    this._socMax = plan.socMax;
+    this._factor = plan.solarFactor;
     this._el.canvases[1].parentElement.hidden = !this._hasSun;
     this._today = local(now, tz).date;
     this._days = this._s.t.map((x) => local(x, tz).date);
@@ -320,7 +331,7 @@ class BatteryPlanCard extends HTMLElement {
       });
       items.push([windows[0].start, this._txt('sum_charge', { ranges: ranges.join(', ') })]);
     }
-    const full = fullAt(s);
+    const full = fullAt(s, this._socMax);
     if (full) items.push([full, this._txt('sum_full', { time: this._dayTime(full) })]);
     const empty = emptyAt(s);
     if (empty) items.push([empty, this._txt('sum_empty', { time: this._dayTime(empty + 1) })]);
@@ -330,7 +341,7 @@ class BatteryPlanCard extends HTMLElement {
       const pct = (v) => this._num(v, Number.isInteger(v) ? 0 : 1); // 24.6 must not read as 25
       texts.push(this._txt('sum_no_charge', { day: this._txt(n.day), spread: pct(n.spread), min: pct(n.min) }));
     }
-    if (!(priceAttrs?.raw_tomorrow || []).length) texts.push(this._txt('sum_prices_tomorrow'));
+    if (!(priceAttrs?.raw_tomorrow || []).length) texts.push(this._txt('sum_prices_tomorrow', { time: this._clock(13, 0) }));
     this._el.summary.textContent = texts.join(' · ');
     this._el.summary.hidden = texts.length === 0;
   }
@@ -356,7 +367,9 @@ class BatteryPlanCard extends HTMLElement {
     if (later) why = this._txt('sun_later', { from: this._dayTime(later.start + 1), to: this._time(later.end) });
     if (why) when = this._sel < 0 ? why : `${when} · ${why}`;
     const price = s.price[i] === null ? '–' : this._num(s.price[i], 2);
-    const sun = this._hasSun ? ` · ${this._txt('sun')} ${this._num(s.solar[i], 1)} kW` : '';
+    // what the plan counts on, and the Solcast estimate itself when the plan counts on less
+    const solcast = this._factor < 1 && s.solcast[i] > 0 ? ` (Solcast ${this._num(s.solcast[i], 1)})` : '';
+    const sun = this._hasSun ? ` · ${this._txt('sun')} ${this._num(s.solar[i], 1)} kW${solcast}` : '';
     this._el.info.innerHTML = `<div class="row1"><span class="dot" style="background:${this._color(stand)}"></span>`
       + `<span class="stand">${this._txt(stand)}</span><span class="when">${when}</span>`
       + `${this._sel >= 0 && this._selTouch ? `<span class="tap">${this._txt('tap_now')}</span>` : ''}</div>`
@@ -431,11 +444,30 @@ class BatteryPlanCard extends HTMLElement {
           const y = a.bottom + 15;
           c.font = `10px ${family}`;
           c.fillStyle = muted;
-          for (const l of card._axis[narrow ? 'narrow' : 'wide']) {
-            const x = l.i >= n ? edge(n - 1) + 2 * half : edge(l.i);
-            c.textAlign = l.i === 0 ? 'left' : l.i >= n ? 'right' : 'center';
-            c.fillText(l.text, l.i === 0 ? x + 1 : x, y);
+          // now, the end and tomorrow first; a label that would touch one already drawn is left out
+          const all = card._axis[narrow ? 'narrow' : 'wide'];
+          const rank = (l) => (l.i === 0 ? 0 : l.i >= n ? 1 : l.text === card._txt('tomorrow') ? 2 : 3);
+          const drawn = [];
+          for (const l of [...all].sort((p, q) => rank(p) - rank(q))) {
+            const x = l.i >= n ? edge(n - 1) + 2 * half : l.i === 0 ? edge(0) + 1 : edge(l.i);
+            const w = c.measureText(l.text).width;
+            const left = l.i === 0 ? x : l.i >= n ? x - w : x - w / 2;
+            if (drawn.some(([p, q]) => left < q + 6 && left + w > p - 6)) continue;
+            drawn.push([left, left + w]);
+            c.textAlign = 'left';
+            c.fillText(l.text, left, y);
           }
+        }
+        if (kind === 'sun' && card._factor < 1) {
+          c.font = `10px ${family}`;
+          c.fillStyle = muted;
+          c.textAlign = 'right';
+          // a halo in the card colour keeps the text readable where it crosses the sun band
+          const text = card._txt('sun_factor', { pct: Math.round(card._factor * 100) });
+          c.strokeStyle = card._css('--ha-card-background', card._css('--card-background-color', dark ? '#1c1c1c' : '#fff'));
+          c.lineWidth = 3; c.lineJoin = 'round';
+          c.strokeText(text, a.right, a.top + 9);
+          c.fillText(text, a.right, a.top + 9);
         }
         c.restore();
       },

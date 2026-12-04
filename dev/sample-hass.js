@@ -10,7 +10,7 @@ export function makeHass(sample, { variant = 'ok', dark = false, language = 'nl'
   let now = Date.parse(s.now) + 3 * 60000;
   const updated = new Date(now - 3 * 60000).toISOString();
   // the battery a little ahead of the plan's first quarter, as it is in practice
-  const liveSoc = ((s.helper.codePointAt(s.helper.lastIndexOf('|') + 1) - 19968) % 101) + 1;
+  const liveSoc = ((s.helper.codePointAt(s.helper.indexOf('|q=') + 3) - 19968) % 101) + 1;
   const rawToday = s.raw_today;
   let rawTomorrow = s.raw_tomorrow;
   if (variant === 'negative') {

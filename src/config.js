@@ -6,11 +6,11 @@ export function checkConfig(config) {
   if (hours !== undefined && hours !== null && hours !== '' && !(Number(hours) > 0)) throw new Error('hours must be a positive number');
 }
 
-// The title in the header, as in the cards of Home Assistant itself: no title option gives the
-// default title, an empty title gives none.
-export function cardTitle(config, lang) {
-  if (!config || !('title' in config)) return t(lang, 'title');
-  return config.title ?? '';
+// The title in the header. As in the cards of Home Assistant itself there is no default: the form
+// editor drops an emptied field, so a default would come back. A new card gets the title from
+// getStubConfig, as a value the user can clear.
+export function cardTitle(config) {
+  return String(config?.title ?? '');
 }
 
 // The built-in form editor of Home Assistant (getConfigForm). Every option is optional.

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_HELPER, findHelper, findSolar } from '../src/discover.js';
 
-const PLAN = '1|2026-12-04T19:15:00+01:00|sensor.dynamisch_nordpool|一佨';
+const PLAN = '2|s=2026-12-04T19:15:00+01:00|p=sensor.dynamisch_nordpool|z=0.8|m=100|q=一佨';
 const st = (entity_id, state, attributes = {}) => ({ [entity_id]: { entity_id, state, attributes } });
 
 test('the default helper is input_text.accu_verwachting', () => {

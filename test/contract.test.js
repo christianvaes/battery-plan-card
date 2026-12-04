@@ -10,6 +10,8 @@ for (const [name, s] of Object.entries(SAMPLES)) {
     const plan = parsePlan(s.helper);
     assert.ok(plan, 'parses');
     assert.equal(plan.priceEntity, 'sensor.dynamisch_nordpool');
+    assert.equal(plan.solarFactor, 0.8, 'z is zon_zekerheid');
+    assert.equal(plan.socMax, 100, 'm is soc_maximum');
     const ahead = [...s.raw_today, ...s.raw_tomorrow].filter((q) => Date.parse(q.end) > Date.parse(s.now));
     assert.equal(plan.quarters.length, ahead.length, 'one quarter per price still to come');
     assert.deepEqual(plan.quarters.map((q) => q.t), ahead.map((q) => Date.parse(q.start)));

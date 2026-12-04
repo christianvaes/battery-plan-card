@@ -30,6 +30,11 @@ test('full is the first quarter that ends at 100 percent', () => {
   assert.equal(fullAt(series(['zon', 'levert'], [80, 79])), null);
 });
 
+test('full is the maximum charge the automation uses, also below 100', () => {
+  assert.equal(fullAt(series(['zon', 'zon', 'levert'], [85, 90, 89]), 90), T0 + 2 * Q);
+  assert.equal(fullAt(series(['zon', 'levert'], [90, 89]), 90), null, 'already full now');
+});
+
 test('no "full" when the battery is already full now', () => {
   assert.equal(fullAt(series(['spaart', 'spaart', 'levert'], [100, 100, 98])), null);
 });

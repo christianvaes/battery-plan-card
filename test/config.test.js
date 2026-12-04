@@ -31,10 +31,9 @@ test('a wrong hours value is refused', () => {
   assert.doesNotThrow(() => checkConfig({ hours: 12 }));
 });
 
-test('no title option gives the default title, an empty title gives no title', () => {
-  assert.equal(cardTitle({}, 'nl'), 'Accuplan');
-  assert.equal(cardTitle({}, 'en'), 'Battery plan');
-  assert.equal(cardTitle({ title: '' }, 'nl'), '');
-  assert.equal(cardTitle({ title: null }, 'nl'), '', '`title:` without a value in YAML');
-  assert.equal(cardTitle({ title: 'Thuisaccu' }, 'nl'), 'Thuisaccu');
+test('a title only when one is set, so an emptied form field gives no title', () => {
+  assert.equal(cardTitle({}), '');
+  assert.equal(cardTitle({ title: '' }), '');
+  assert.equal(cardTitle({ title: null }), '', '`title:` without a value in YAML');
+  assert.equal(cardTitle({ title: 'Thuisaccu' }), 'Thuisaccu');
 });

@@ -16,11 +16,11 @@ export function chargeWindows(s) {
   return windows.slice(0, 3);
 }
 
-// When the battery is expected to be full: the end of the first quarter that ends at 100 percent.
-// Nothing when it is already full now (the first value is the live charge).
-export function fullAt(s) {
-  if (s.soc[0] >= 100) return null;
-  const i = s.soc.findIndex((v) => v >= 100);
+// When the battery is expected to be full: the end of the first quarter that ends at the maximum charge
+// the automation uses (m in the helper). Nothing when it is already full now (the first value is the live charge).
+export function fullAt(s, max = 100) {
+  if (s.soc[0] >= max) return null;
+  const i = s.soc.findIndex((v) => v >= max);
   return i < 0 ? null : s.t[i] + QUARTER;
 }
 
