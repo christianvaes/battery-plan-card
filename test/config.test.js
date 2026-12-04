@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { configForm, checkConfig } from '../src/config.js';
+import { configForm, checkConfig, cardTitle } from '../src/config.js';
 
 const names = (schema) => schema.flatMap((s) => (s.schema ? names(s.schema) : [s.name]));
 
@@ -29,4 +29,12 @@ test('a wrong hours value is refused', () => {
   assert.doesNotThrow(() => checkConfig({ hours: null }));
   assert.doesNotThrow(() => checkConfig({ hours: '' }));
   assert.doesNotThrow(() => checkConfig({ hours: 12 }));
+});
+
+test('no title option gives the default title, an empty title gives no title', () => {
+  assert.equal(cardTitle({}, 'nl'), 'Accuplan');
+  assert.equal(cardTitle({}, 'en'), 'Battery plan');
+  assert.equal(cardTitle({ title: '' }, 'nl'), '');
+  assert.equal(cardTitle({ title: null }, 'nl'), '', '`title:` without a value in YAML');
+  assert.equal(cardTitle({ title: 'Thuisaccu' }, 'nl'), 'Thuisaccu');
 });

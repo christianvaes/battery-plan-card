@@ -1,6 +1,6 @@
 {
   "name": "battery-plan-card",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Home Assistant card that shows the battery plan per quarter hour with price, sun and charge.",
   "type": "module",
   "license": "Apache-2.0",

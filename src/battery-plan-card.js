@@ -8,7 +8,9 @@ import { axisLabels } from './axis.js';
 import { t } from './i18n.js';
 import { local } from './tz.js';
 import { pickMessage, isStale } from './messages.js';
-import { checkConfig, configForm } from './config.js';
+import { cardTitle, checkConfig, configForm } from './config.js';
+import { isTouch } from './input.js';
+import { chargeWindows, fullAt, emptyAt, saveFor, sunLater, spreadNotes } from './summary.js';
 
 Chart.register(BarController, BarElement, LineController, LineElement, PointElement, CategoryScale, LinearScale, Filler);
 
@@ -34,16 +36,20 @@ const CSS = `
   :host { display: block; }
   ha-card { display: flex; flex-direction: column; height: 100%; }
   .card-header { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ha-space-2, 8px); }
+  .card-header.compact { padding: var(--ha-space-3, 12px) var(--ha-space-4, 16px) 0; justify-content: flex-end; }
   .updated { font-size: var(--ha-font-size-m, 14px); letter-spacing: normal; color: var(--secondary-text-color); white-space: nowrap; }
   .updated.stale { color: var(--warning-color, #ffa600); }
   .info { margin: 0 0 var(--ha-space-2, 8px); height: 40px; display: flex; flex-direction: column; justify-content: center; cursor: pointer;
     font-variant-numeric: tabular-nums; overflow: hidden; outline: none; }
   .row1 { display: flex; align-items: center; gap: var(--ha-space-2, 8px); font-size: var(--ha-font-size-m, 14px); white-space: nowrap; }
   .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-  .stand { font-weight: var(--ha-font-weight-medium, 500); color: var(--primary-text-color); }
+  .stand { font-weight: var(--ha-font-weight-medium, 500); color: var(--primary-text-color); flex: none; }
+  .when { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .when, .row2 { color: var(--secondary-text-color); }
-  .tap { margin-left: auto; font-size: var(--ha-font-size-s, 12px); color: var(--secondary-text-color); }
+  .tap { flex: none; margin-left: auto; font-size: var(--ha-font-size-s, 12px); color: var(--secondary-text-color); }
   .row2 { font-size: var(--ha-font-size-s, 12px); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .summary { margin: calc(var(--ha-space-1, 4px) * -1) 0 var(--ha-space-2, 8px); font-size: var(--ha-font-size-s, 12px);
+    color: var(--secondary-text-color); }
   .legend { display: flex; flex-wrap: wrap; gap: var(--ha-space-1, 4px) var(--ha-space-3, 12px); margin: 0 0 var(--ha-space-2, 8px);
     font-size: var(--ha-font-size-s, 12px); color: var(--secondary-text-color); }
   .legend span { display: flex; align-items: center; gap: 6px; }
@@ -121,6 +127,7 @@ class BatteryPlanCard extends HTMLElement {
         <div class="message"></div>
         <div class="body">
           <div class="info" role="button" tabindex="0"></div>
+          <div class="summary" hidden></div>
           <div class="legend"></div>
           <div class="chart c1"><canvas data-kind="price"></canvas></div>
           <div class="chart c2"><canvas data-kind="sun"></canvas></div>
@@ -129,7 +136,8 @@ class BatteryPlanCard extends HTMLElement {
         </div>
       </ha-card>`;
     const $ = (s) => root.querySelector(s);
-    this._el = { name: $('.name'), badge: $('.updated'), message: $('.message'), body: $('.body'), info: $('.info'), legend: $('.legend'),
+    this._el = { name: $('.name'), badge: $('.updated'), message: $('.message'), body: $('.body'), info: $('.info'), summary: $('.summary'),
+      legend: $('.legend'),
       canvases: [...root.querySelectorAll('canvas')] };
     const back = () => this._select(-1);
     this._el.info.addEventListener('click', back);
@@ -155,7 +163,8 @@ class BatteryPlanCard extends HTMLElement {
     const helperState = helper ? s[helper] : undefined;
     const priceEntity = helperState?.state?.split('|', 3)[2]; // the header is enough; parsing the whole plan is for _render
     return [helper, helperState, priceEntity && s[priceEntity], solar.today && s[solar.today], solar.tomorrow && s[solar.tomorrow],
-      s[this._config.battery_soc || SOC_SENSOR], hass.themes?.darkMode, hass.themes?.theme, hass.language, hass.locale,
+      s[this._config.battery_soc || SOC_SENSOR], s['sensor.dynamisch_spread_indicatie_nom'], s['sensor.dynamisch_spread_indicatie_nom_morgen'],
+      s['input_number.dynamisch_minimale_spread'], hass.themes?.darkMode, hass.themes?.theme, hass.language, hass.locale,
       Math.floor(now / 900000)];
   }
 
@@ -224,7 +233,8 @@ class BatteryPlanCard extends HTMLElement {
 
   _render(now) {
     const hass = this._hass;
-    this._el.name.textContent = this._config.title || this._txt('title');
+    this._el.name.textContent = cardTitle(this._config, this._lang());
+    this._el.name.parentElement.classList.toggle('compact', !this._el.name.textContent);
     const msg = pickMessage(hass, this._config, now);
     const helper = findHelper(hass.states, this._config.helper);
     const raw = msg ? null : parsePlan(hass.states[helper].state);
@@ -261,6 +271,7 @@ class BatteryPlanCard extends HTMLElement {
     this._axis = { wide: labels(false), narrow: labels(true) };
     this._sel = -1;
     this._legend();
+    this._summary(priceAttrs);
     this._info();
     this._charts_();
     this._updateBadge(now);
@@ -287,6 +298,43 @@ class BatteryPlanCard extends HTMLElement {
       .join('') + item(hasLimit, `<span class="dash" style="border-color:${LIMIT[this._dark()]}"></span>`, this._txt('charge_limit'));
   }
 
+  // the time of a quarter, with "tomorrow" in front when it is not today
+  _dayTime(ms) {
+    const tomorrow = local(ms - 1, this._tz()).date !== this._today;
+    return `${tomorrow ? `${this._txt('tomorrow')} ` : ''}${this._time(ms)}`;
+  }
+
+  // One line with what is coming: the charge window, full, empty, and why it will not charge.
+  _summary(priceAttrs) {
+    const s = this._s;
+    const items = [];
+    const windows = chargeWindows(s);
+    if (windows.length) {
+      // "tomorrow" in front of a window that starts on another day than the one before it
+      let day = this._today;
+      const ranges = windows.map((w) => {
+        const d = local(w.start, this._tz()).date;
+        const start = `${d !== day ? `${this._txt('tomorrow')} ` : ''}${this._time(w.start)}`;
+        day = d;
+        return `${start}–${this._time(w.end)} ${this._txt('up_to', { soc: w.soc })}`;
+      });
+      items.push([windows[0].start, this._txt('sum_charge', { ranges: ranges.join(', ') })]);
+    }
+    const full = fullAt(s);
+    if (full) items.push([full, this._txt('sum_full', { time: this._dayTime(full) })]);
+    const empty = emptyAt(s);
+    if (empty) items.push([empty, this._txt('sum_empty', { time: this._dayTime(empty + 1) })]);
+    const texts = items.sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    const days = { today: this._days.includes(this._today), tomorrow: this._days.some((d) => d !== this._today) };
+    for (const n of spreadNotes(this._hass.states, days)) {
+      const pct = (v) => this._num(v, Number.isInteger(v) ? 0 : 1); // 24.6 must not read as 25
+      texts.push(this._txt('sum_no_charge', { day: this._txt(n.day), spread: pct(n.spread), min: pct(n.min) }));
+    }
+    if (!(priceAttrs?.raw_tomorrow || []).length) texts.push(this._txt('sum_prices_tomorrow'));
+    this._el.summary.textContent = texts.join(' · ');
+    this._el.summary.hidden = texts.length === 0;
+  }
+
   _info() {
     const s = this._s;
     const i = this._sel < 0 ? 0 : this._sel;
@@ -299,21 +347,31 @@ class BatteryPlanCard extends HTMLElement {
     } else {
       when = `${this._days[i] !== this._today ? `${this._txt('tomorrow')} ` : ''}${this._time(s.t[i])}`;
     }
+    // saving: say what for, the next more expensive block in which it supplies the house
+    // sun to the grid: say when it fills the battery on sun instead
+    const save = saveFor(s, i);
+    const later = sunLater(s, i, this._days);
+    let why = null;
+    if (save) why = this._txt('save_for', { from: this._dayTime(save.start + 1), to: this._time(save.end), price: `€ ${this._num(save.price, 2)}` });
+    if (later) why = this._txt('sun_later', { from: this._dayTime(later.start + 1), to: this._time(later.end) });
+    if (why) when = this._sel < 0 ? why : `${when} · ${why}`;
     const price = s.price[i] === null ? '–' : this._num(s.price[i], 2);
     const sun = this._hasSun ? ` · ${this._txt('sun')} ${this._num(s.solar[i], 1)} kW` : '';
     this._el.info.innerHTML = `<div class="row1"><span class="dot" style="background:${this._color(stand)}"></span>`
       + `<span class="stand">${this._txt(stand)}</span><span class="when">${when}</span>`
-      + `${this._sel >= 0 ? `<span class="tap">${this._txt('tap_now')}</span>` : ''}</div>`
+      + `${this._sel >= 0 && this._selTouch ? `<span class="tap">${this._txt('tap_now')}</span>` : ''}</div>`
       + `<div class="row2">€ ${price} /kWh${sun} · ${this._txt('charge')} ${s.soc[i]} %</div>`;
   }
 
   // i = -1 is now. A selection goes back to now after 8 seconds without touching the charts.
-  _select(i) {
+  // touch: made with a finger, then the info line offers "tap for now".
+  _select(i, touch = false) {
     if (!this._s) return;
     clearTimeout(this._timer);
     if (i >= 0) this._timer = setTimeout(() => this._select(-1), BACK_AFTER);
-    if (i === this._sel) return;
+    if (i === this._sel && touch === this._selTouch) return;
     this._sel = i;
+    this._selTouch = i >= 0 && touch;
     this._info();
     this._charts?.forEach((c) => c.draw());
   }
@@ -383,14 +441,19 @@ class BatteryPlanCard extends HTMLElement {
       },
     };
 
-    const pick = (e, ch) => this._select(Math.max(0, Math.min(n - 1, Math.round(ch.scales.x.getValueForPixel(e.x)))));
+    // after a tap, phones also send a compatibility mouse event: within a second it still counts as touch
+    const touched = (native) => {
+      if (isTouch(native)) this._lastTouch = performance.now();
+      return this._lastTouch !== undefined && performance.now() - this._lastTouch < 1000;
+    };
+    const pick = (e, ch) => this._select(Math.max(0, Math.min(n - 1, Math.round(ch.scales.x.getValueForPixel(e.x)))), touched(e.native));
     const base = {
       responsive: true, maintainAspectRatio: false, animation: false,
       events: ['click', 'touchstart', 'touchmove', 'mousemove'],
       onClick: (e, els, ch) => pick(e, ch),
       onHover: (e, els, ch) => {
         const type = e.native?.type;
-        this._touch = type?.startsWith('touch') || e.native?.pointerType === 'touch';
+        this._touch = touched(e.native);
         if (type === 'touchmove' || type === 'mousemove') pick(e, ch);
       },
       plugins: { legend: { display: false }, tooltip: { enabled: false } },

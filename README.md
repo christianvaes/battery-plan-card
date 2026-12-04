@@ -1,8 +1,15 @@
 # <img src="https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/logo.svg" alt="" width="40" align="top"> Battery plan card
 
+[![Release](https://img.shields.io/github/v/release/christianvaes/battery-plan-card)](https://github.com/christianvaes/battery-plan-card/releases)
+[![Marketplace](https://img.shields.io/badge/Marketplace-custom-41BDF5)](https://www.home-assistant.io/integrations/marketplace/)
+[![CI](https://github.com/christianvaes/battery-plan-card/actions/workflows/ci.yaml/badge.svg)](https://github.com/christianvaes/battery-plan-card/actions/workflows/ci.yaml)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.11%2B-18BCF2)](https://www.home-assistant.io)
+[![Maintained](https://img.shields.io/badge/Maintained-yes-brightgreen)](https://github.com/christianvaes/battery-plan-card/commits/main)
+[![Donate](https://img.shields.io/badge/Donate-PayPal-00457C)](https://www.paypal.com/donate/?business=FAQ9J5JDQY7NW&no_recurring=1&currency_code=EUR)
+
 A card for the Home Assistant battery automation
-[`accu_dagplan_en_bijplan`](https://github.com/christianvaes/home-assistant/blob/main/automations/accu_dagplan_en_bijplan.yaml)
-(repository `christianvaes/home-assistant`). It shows the plan of that automation: per quarter hour
+[`accu_dagplan_en_bijplan`](https://github.com/christianvaes/home-assistant/blob/main/automations/accu_dagplan_en_bijplan.yaml).
+It shows the plan of that automation: per quarter hour
 whether your Zendure battery charges from the grid, supplies the house, saves its charge or fills up
 on sun, with the price, the solar forecast and the expected charge.
 
@@ -14,14 +21,76 @@ only shows a message. In Dutch the card is called "Accuplan".
   <img src="https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/card-light.png" alt="Battery plan card">
 </picture>
 
-## What it shows
+Features:
 
-- **Price chart:** the purchase price per quarter hour. Each bar has the colour of what the battery
-  does in that quarter. The dashed line is the charge limit of that day.
-- **Sun chart:** the Solcast forecast in kW, with a band from the low to the high estimate.
-- **Charge chart:** the expected charge of the battery in percent.
-- **The line above the charts:** what the battery does now and until when, with the price, the sun
-  and the charge.
+- **Price chart** with a bar per quarter hour in the colour of what the battery does, and per day the
+  charge limit: the price of the most expensive quarter it charges from the grid.
+- **Sun chart** with the Solcast forecast and its margin, and a **charge chart** with the expected
+  charge. The charge of now comes from the battery itself.
+- **What is coming in one line**, for example "charges tomorrow 03:00–06:00 to 48 % · full 12:30 · empty 21:45".
+  It also says when the Zendure package will not charge from the grid because the spread is too low, and that
+  the prices for tomorrow come around 13:00.
+- **Why it saves or sends sun to the grid:** for a quarter in which the battery keeps its charge, the
+  card shows the more expensive block it keeps it for. For a quarter in which solar goes to the grid,
+  it shows when the battery fills up on sun later that day.
+- Follows the theme of Home Assistant, light and dark, in English and Dutch, with a visual editor.
+
+## Before you start
+
+You need:
+
+- A Zendure battery with the [Zendure zenSDK package](https://github.com/Gielz1986/Zendure-HA-zenSDK) by Gielz1986.
+- The automation [`accu_dagplan_en_bijplan.yaml`](https://github.com/christianvaes/home-assistant/blob/main/automations/accu_dagplan_en_bijplan.yaml),
+  version 20261204 or later.
+- [Nordpool](https://github.com/custom-components/nordpool/) with prices per quarter hour.
+- [Solcast](https://github.com/BJReplay/ha-solcast-solar), optional.
+- Home Assistant 2026.11.0 or newer. On older versions, use HACS.
+
+## Installation and setup
+
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=christianvaes&repository=battery-plan-card&category=plugin)
+
+1. Open the repository in the Marketplace with the button, or add it under *Settings → Marketplace*
+   with *Add from link* and `christianvaes/battery-plan-card`. Choose *Install* and reload the browser.
+2. Create a text helper under *Settings → Devices & services → Helpers → Create helper → Text*.
+   Name it **Accu verwachting** and set the maximum length to **255**. The name is Dutch, like the
+   automation. It gives the entity `input_text.accu_verwachting`.
+3. Paste the automation, version 20261204 or later. Within 15 minutes the helper holds a plan.
+4. Add the card to a dashboard. It has a visual editor. The shortest YAML:
+
+```yaml
+type: custom:battery-plan-card
+```
+
+The card finds the helper, the price sensor, Solcast and the battery charge by itself. The same card
+with every option, filled in with the entity names the automation uses:
+
+```yaml
+type: custom:battery-plan-card
+title: Battery plan
+helper: input_text.accu_verwachting
+battery_soc: sensor.zendure_2400_ac_laadpercentage
+solar_today: sensor.solcast_pv_forecast_forecast_today
+solar_tomorrow: sensor.solcast_pv_forecast_forecast_tomorrow
+# hours: 12          # only the first 12 hours, leave out to show all
+grid_options:
+  columns: full
+```
+
+## Options
+
+All optional.
+
+| option | default | what it does |
+|---|---|---|
+| `title` | Battery plan / Accuplan | the title of the card, `title: ""` in YAML for none |
+| `helper` | `input_text.accu_verwachting` | another text helper, if you renamed it |
+| `battery_soc` | `sensor.zendure_2400_ac_laadpercentage` | the battery charge sensor, for the charge of now |
+| `solar_today` | found by itself | the Solcast forecast sensor for today |
+| `solar_tomorrow` | found by itself | the Solcast forecast sensor for tomorrow |
+| `hours` | all | show only the first hours, for example `12` |
+
+## Reading the card
 
 | colour | state | what the battery does |
 |---|---|---|
@@ -33,66 +102,12 @@ only shows a message. In Dutch the card is called "Accuplan".
 | red | Battery empty | is empty, the house buys from the grid |
 | purple | Device on | does not discharge while an excluded appliance runs |
 
-## Requires
-
-- A Zendure battery with the [Zendure zenSDK package](https://github.com/Gielz1986/Zendure-HA-zenSDK) by Gielz1986.
-- The automation [`accu_dagplan_en_bijplan.yaml`](https://github.com/christianvaes/home-assistant/blob/main/automations/accu_dagplan_en_bijplan.yaml)
-  from `christianvaes/home-assistant`, version 20261204 or later.
-- [Nordpool](https://github.com/custom-components/nordpool/) with prices per quarter hour.
-- [Solcast](https://github.com/BJReplay/ha-solcast-solar), optional.
-
-The card does not calculate anything itself. The automation writes its plan into a text helper
-after it sets the mode, and the card draws that plan. The first quarter is what the battery does
-now. The rest is what the automation expects with the plan of now, which it revises every hour.
-
-## Install
-
-1. In Home Assistant go to **Settings** > **Marketplace**, select **Add from link** and enter
-   `christianvaes/battery-plan-card`. The Marketplace asks you to connect GitHub first if you have
-   not done so. On Home Assistant 2026.10 or older, add it in HACS as a custom repository of type
-   Dashboard instead.
-2. Install the card and reload the browser.
-3. Create a text helper under **Settings** > **Devices & services** > **Helpers** > **Create helper** >
-   **Text**. Name it **Accu verwachting** and set the maximum length to 255. The name is Dutch, like
-   the automation. It gives the entity `input_text.accu_verwachting`.
-4. Paste the automation, version 20261204 or later. Within 15 minutes the helper holds a plan.
-5. Add the card to a dashboard. It has a visual editor. In YAML:
-
-```yaml
-type: custom:battery-plan-card
-```
-
-## Options
-
-All optional. The card finds the helper, the price sensor and Solcast by itself.
-
-| option | default | what it does |
-|---|---|---|
-| `title` | Battery plan / Accuplan | the title of the card |
-| `helper` | `input_text.accu_verwachting` | another text helper, if you renamed it |
-| `hours` | all | show only the first hours, for example `12` |
-| `battery_soc` | `sensor.zendure_2400_ac_laadpercentage` | the battery charge sensor, for the charge of now |
-| `solar_today` | found by itself | Solcast sensor with today's `detailedForecast` |
-| `solar_tomorrow` | found by itself | Solcast sensor with tomorrow's `detailedForecast` |
-
-## Messages
-
-| message | what to do |
-|---|---|
-| Create the text helper Accu verwachting | create the helper, see Install step 3 |
-| Set the maximum length of … to 255 | edit the helper and set its maximum length to 255 |
-| Waiting for the automation | wait up to 15 minutes, the automation writes the plan every quarter |
-| Still no plan in … | check the traces of the automation, and whether Nordpool gives prices per quarter hour |
-| Price sensor … not found | the price sensor named in the plan is missing, check the Nordpool and zenSDK entities |
-| "Outdated" next to the time | the plan is 30 minutes old or more, the automation did not run, check its traces |
-
-## Reading the card
-
-- Tap or drag over the charts to see a quarter. Tap the line above the charts, or wait 8 seconds,
-  to go back to now.
-- The charge of now comes from the battery itself. The charge after that is what the plan expects.
-- The dashed line in the price chart is the charge limit. It is the price of the most expensive
-  quarter in which it charges from the grid that day.
+- The dashed horizontal line in the price chart is the charge limit of that day. The dashed vertical
+  line is midnight.
+- The light band around the sun line is the margin of the forecast, from the low to the high estimate
+  of Solcast.
+- Point at or drag over the charts to see a quarter. With a mouse it goes back to now when you leave
+  the charts. On a phone, tap the line above the charts or wait 8 seconds.
 - States that do not occur in the plan are dimmed in the legend. "Device on" only appears when an
   excluded appliance is running.
 
@@ -101,26 +116,37 @@ All optional. The card finds the helper, the price sensor and Solcast by itself.
   <img src="https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/card-phone.png" alt="Battery plan card on a phone" width="390">
 </picture>
 
-## For changes to the automation
+## Good to know
 
-Whoever changes a mode rule in the automation also changes the `verwachting` loop. The states and
-their order (`laden, levert, spaart, zon, zon_net, apparaat, leeg`) are the same in the automation
-and in [`src/plan.js`](https://github.com/christianvaes/battery-plan-card/blob/main/src/plan.js).
+- The plan is an expectation. The first quarter is what the battery does now. The automation writes
+  the plan every quarter hour and makes a new plan every hour. The card shows the time of the last
+  update next to the title.
+- In the evening the expected charge drops a bit slower than in reality. The automation counts with
+  the fixed house consumption you set in it, while a house often uses more in the evening.
 
-## Size
+## Troubleshooting
 
-`battery-plan-card.js` is about 175 kB, 63 kB gzipped. Most of it is [Chart.js](https://www.chartjs.org/).
+| message | what to do |
+|---|---|
+| Create the text helper Accu verwachting | create the helper, see step 2 of the installation |
+| Set the maximum length of … to 255 | edit the helper and set its maximum length to 255 |
+| Waiting for the automation | wait up to 15 minutes, the automation writes the plan every quarter |
+| Still no plan in … | check the traces of the automation, and whether Nordpool gives prices per quarter hour |
+| Price sensor … not found | the price sensor named in the plan is missing, check the Nordpool and zenSDK entities |
+| "Outdated" next to the time | the plan is 30 minutes old or more, the automation did not run, check its traces |
 
-## Development
+## Removing the card
 
-```bash
-npm install
-npm test
-npm run build
-python3 -m http.server 8765
-```
+Remove the card from your dashboards and uninstall it in the Marketplace. Delete the text helper
+**Accu verwachting** as well: without it the automation skips the plan for the card and changes
+nothing else.
 
-Then open `http://localhost:8765/dev/` for the card with sample plans.
+## Support the project
+
+If this card is useful to you:
+
+- **Star this repository** on GitHub
+- [Buy me a coffee](https://www.paypal.com/donate/?business=FAQ9J5JDQY7NW&no_recurring=1&currency_code=EUR)
 
 ## License
 

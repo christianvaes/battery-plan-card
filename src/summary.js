@@ -1,0 +1,73 @@
+// What is coming, read from the series of the plan. All times are epoch ms.
+const QUARTER = 900000;
+const GAP = 4; // laden quarters at most an hour apart belong to the same charge window
+
+// The windows in which it charges from the grid, at most three: laden quarters at most an hour
+// apart belong to the same window. soc is the expected charge at the end of the window.
+export function chargeWindows(s) {
+  const windows = [];
+  let last = -Infinity;
+  s.stand.forEach((stand, i) => {
+    if (stand !== 'laden') return;
+    if (i - last <= GAP) Object.assign(windows[windows.length - 1], { end: s.t[i] + QUARTER, soc: s.soc[i] });
+    else windows.push({ start: s.t[i], end: s.t[i] + QUARTER, soc: s.soc[i] });
+    last = i;
+  });
+  return windows.slice(0, 3);
+}
+
+// When the battery is expected to be full: the end of the first quarter that ends at 100 percent.
+// Nothing when it is already full now (the first value is the live charge).
+export function fullAt(s) {
+  if (s.soc[0] >= 100) return null;
+  const i = s.soc.findIndex((v) => v >= 100);
+  return i < 0 ? null : s.t[i] + QUARTER;
+}
+
+// When the battery is expected to be empty: the start of the first leeg quarter.
+export function emptyAt(s) {
+  const i = s.stand.indexOf('leeg');
+  return i < 0 ? null : s.t[i];
+}
+
+// For a spaart quarter: the next block it supplies the house in, if that block has a higher price.
+// An approximation: the automation knows the exact quarter it covers, the card only sees the plan.
+export function saveFor(s, i) {
+  if (s.stand[i] !== 'spaart') return null;
+  const from = s.stand.indexOf('levert', i + 1);
+  if (from < 0) return null;
+  let to = from;
+  while (to + 1 < s.stand.length && s.stand[to + 1] === 'levert') to++;
+  const prices = s.price.slice(from, to + 1).filter((p) => p !== null);
+  const price = prices.length ? Math.max(...prices) : null;
+  if (price === null || s.price[i] === null || price <= s.price[i]) return null;
+  return { start: s.t[from], end: s.t[to] + QUARTER, price };
+}
+
+// For a zon_net quarter: the next block that same day in which it charges on sun. Solar goes to the
+// grid now because it fills the battery later that day in cheaper sunny quarters.
+// days: the local date of every quarter.
+export function sunLater(s, i, days) {
+  if (s.stand[i] !== 'zon_net') return null;
+  const from = s.stand.indexOf('zon', i + 1);
+  if (from < 0 || days[from] !== days[i]) return null;
+  let to = from;
+  while (to + 1 < s.stand.length && s.stand[to + 1] === 'zon') to++;
+  return { start: s.t[from], end: s.t[to] + QUARTER };
+}
+
+const SPREAD = { today: 'sensor.dynamisch_spread_indicatie_nom', tomorrow: 'sensor.dynamisch_spread_indicatie_nom_morgen' };
+const MIN_SPREAD = 'input_number.dynamisch_minimale_spread';
+
+// Days on which the package will not charge from the grid because the spread is below the minimum.
+// days: which days the plan shows, e.g. { today: true, tomorrow: false }.
+export function spreadNotes(states, days) {
+  const min = Number.parseFloat(states[MIN_SPREAD]?.state);
+  if (!Number.isFinite(min)) return [];
+  const notes = [];
+  for (const day of ['today', 'tomorrow']) {
+    const spread = Number.parseFloat(states[SPREAD[day]]?.state);
+    if (days[day] && Number.isFinite(spread) && spread < min) notes.push({ day, spread, min });
+  }
+  return notes;
+}

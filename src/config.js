@@ -6,6 +6,13 @@ export function checkConfig(config) {
   if (hours !== undefined && hours !== null && hours !== '' && !(Number(hours) > 0)) throw new Error('hours must be a positive number');
 }
 
+// The title in the header, as in the cards of Home Assistant itself: no title option gives the
+// default title, an empty title gives none.
+export function cardTitle(config, lang) {
+  if (!config || !('title' in config)) return t(lang, 'title');
+  return config.title ?? '';
+}
+
 // The built-in form editor of Home Assistant (getConfigForm). Every option is optional.
 export function configForm(lang) {
   return {

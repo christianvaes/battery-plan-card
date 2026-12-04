@@ -4,7 +4,7 @@ const HELPER = 'input_text.accu_verwachting';
 const PRICE = 'sensor.dynamisch_nordpool';
 
 // A fake hass object for the dev page. variant: ok | no_helper | too_short | waiting | check | no_price | stale |
-// no_sun | negative. Returns { hass, now }. The dev page fixes Date.now to `now`.
+// no_sun | negative | low_spread | morning. Returns { hass, now }. The dev page fixes Date.now to `now`.
 export function makeHass(sample, { variant = 'ok', dark = false, language = 'nl', timeFormat = 'language', numberFormat = 'language' } = {}) {
   const s = SAMPLES[sample];
   let now = Date.parse(s.now) + 3 * 60000;
@@ -20,6 +20,9 @@ export function makeHass(sample, { variant = 'ok', dark = false, language = 'nl'
     [HELPER]: { entity_id: HELPER, state: s.helper, attributes: { max: 255, friendly_name: 'Accu verwachting' }, last_changed: updated, last_updated: updated },
     [PRICE]: { entity_id: PRICE, state: '0.25', attributes: { raw_today: rawToday, raw_tomorrow: rawTomorrow }, last_updated: updated },
     'sensor.zendure_2400_ac_laadpercentage': { entity_id: 'sensor.zendure_2400_ac_laadpercentage', state: String(liveSoc), attributes: {}, last_updated: updated },
+    'sensor.dynamisch_spread_indicatie_nom': { state: variant === 'low_spread' ? '18' : '31' },
+    'sensor.dynamisch_spread_indicatie_nom_morgen': { state: '33' },
+    'input_number.dynamisch_minimale_spread': { state: '25' },
     'sensor.solcast_pv_forecast_forecast_today': {
       entity_id: 'sensor.solcast_pv_forecast_forecast_today', state: '3', attributes: { detailedForecast: s.solar_today }, last_updated: updated },
     'sensor.solcast_pv_forecast_forecast_tomorrow': {
@@ -34,6 +37,7 @@ export function makeHass(sample, { variant = 'ok', dark = false, language = 'nl'
   }
   if (variant === 'no_price') delete states[PRICE];
   if (variant === 'stale') now += 50 * 60000;
+  if (variant === 'morning') states[PRICE].attributes.raw_tomorrow = [];
   if (variant === 'no_sun') {
     delete states['sensor.solcast_pv_forecast_forecast_today'];
     delete states['sensor.solcast_pv_forecast_forecast_tomorrow'];
