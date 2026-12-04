@@ -9,7 +9,10 @@ on sun, with the price, the solar forecast and the expected charge.
 The card only draws what the automation writes. Install the automation first, without it the card
 only shows a message. In Dutch the card is called "Accuplan".
 
-![Battery plan card, light](https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/card-light.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/card-dark.png">
+  <img src="https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/card-light.png" alt="Battery plan card">
+</picture>
 
 ## What it shows
 
@@ -93,15 +96,16 @@ All optional. The card finds the helper, the price sensor and Solcast by itself.
 - States that do not occur in the plan are dimmed in the legend. "Device on" only appears when an
   excluded appliance is running.
 
-![Battery plan card, dark](https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/card-dark.png)
-
-<img src="https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/card-phone.png" alt="Battery plan card on a phone" width="390">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/card-phone-dark.png">
+  <img src="https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/card-phone.png" alt="Battery plan card on a phone" width="390">
+</picture>
 
 ## For changes to the automation
 
 Whoever changes a mode rule in the automation also changes the `verwachting` loop. The states and
 their order (`laden, levert, spaart, zon, zon_net, apparaat, leeg`) are the same in the automation
-and in [`src/plan.js`](src/plan.js).
+and in [`src/plan.js`](https://github.com/christianvaes/battery-plan-card/blob/main/src/plan.js).
 
 ## Size
 
