@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>battery-plan-card dev</title>
+<style>
+  /* design tokens and default theme colours of Home Assistant 2026.12 (frontend src/resources/theme) */
+  :root { --ha-font-size-scale: 1; --ha-space-1: 4px; --ha-space-2: 8px; --ha-space-3: 12px; --ha-space-4: 16px; --ha-space-5: 20px;
+    --ha-space-6: 24px; --ha-border-radius-lg: 12px; --ha-font-size-s: 12px; --ha-font-size-m: 14px; --ha-font-size-2xl: 24px;
+    --ha-font-weight-normal: 400; --ha-font-weight-medium: 500; --ha-line-height-condensed: 1.2;
+    --primary-text-color: #212121; --secondary-text-color: #727272; --divider-color: rgba(0, 0, 0, .12);
+    --ha-card-background: #fff; --warning-color: #ffa600; --page: #fafafa; }
+  :root.dark { --primary-text-color: #e1e1e1; --secondary-text-color: #9b9b9b; --divider-color: rgba(225, 225, 225, .12);
+    --ha-card-background: #1c1c1c; --page: #111; }
+  body { margin: 0; padding: 16px; background: var(--page); color: var(--primary-text-color);
+    font: 14px Roboto, Noto, sans-serif; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; font-size: 13px; }
+  #wrap { max-width: 760px; }
+</style>
+<script>
+  // ha-card and ha-alert stand-ins, so the card renders outside Home Assistant. ha-card styles a slotted
+  // .card-header the way Home Assistant does.
+  customElements.define('ha-card', class extends HTMLElement {
+    connectedCallback() {
+      if (this.shadowRoot) return;
+      // the styles of ha-card.ts in the Home Assistant frontend (20261125.5)
+      this.attachShadow({ mode: 'open' }).innerHTML = `<style>
+        :host { background: var(--ha-card-background, var(--card-background-color, white)); box-sizing: border-box;
+          border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg)); border: 1px solid var(--divider-color, #e0e0e0);
+          color: var(--primary-text-color); display: block; position: relative; }
+        :host ::slotted(.card-header) { color: var(--primary-text-color); font-family: inherit; font-size: var(--ha-font-size-2xl);
+          letter-spacing: -0.012em; line-height: var(--ha-line-height-condensed); padding: var(--ha-space-5) var(--ha-space-4) var(--ha-space-6);
+          display: block; margin-block-start: 0; margin-block-end: 0; font-weight: var(--ha-font-weight-normal); }
+        :host ::slotted(.card-content:not(:nth-child(1 of .card-content, .card-header))) { padding-top: 0; margin-top: calc(var(--ha-space-2) * -1); }
+        :host ::slotted(.card-content) { padding: var(--ha-space-4); }
+      </style><slot></slot>`;
+    }
+  });
+  customElements.define('ha-alert', class extends HTMLElement {
+    connectedCallback() {
+      const c = { info: '#039be5', warning: '#ffa600', error: '#db4437' }[this.getAttribute('alert-type')] || '#039be5';
+      Object.assign(this.style, { display: 'block', padding: '8px 12px', borderRadius: '4px', fontSize: '14px',
+        background: `color-mix(in srgb, ${c} 12%, transparent)`, borderLeft: `4px solid ${c}` });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="controls">
+  <label>sample <select id="sample"><option>winter</option><option selected>zomer</option><option>herfst</option></select></label>
+  <label>variant <select id="variant">
+    <option>ok</option><option>no_helper</option><option>too_short</option><option>waiting</option><option>check</option>
+    <option>no_price</option><option>stale</option><option>no_sun</option><option>negative</option></select></label>
+  <label><input type="checkbox" id="dark"> dark</label>
+  <label>language <select id="lang"><option>nl</option><option>en</option></select></label>
+  <label>time <select id="time"><option value="language">language</option><option value="12">12 h</option><option value="24">24 h</option></select></label>
+  <label>width <input type="range" id="width" min="300" max="1100" value="760"> <span id="w">760</span> px</label>
+  <label>hours <input type="number" id="hours" min="0" max="48" value="0" style="width:4em"></label>
+</div>
+<div id="wrap"><battery-plan-card id="card"></battery-plan-card></div>
+<script type="module">
+  import { makeHass } from './sample-hass.js';
+  const realNow = Date.now.bind(Date);
+  let fixed = realNow();
+  Date.now = () => fixed;
+  await import(`../dist/battery-plan-card.js?v=${realNow()}`);
+  const $ = (id) => document.getElementById(id);
+  const card = $('card');
+  function apply() {
+    const dark = $('dark').checked;
+    document.documentElement.classList.toggle('dark', dark);
+    $('wrap').style.maxWidth = `${$('width').value}px`;
+    $('w').textContent = $('width').value;
+    const hours = Number($('hours').value);
+    card.setConfig(hours ? { hours } : {});
+    const { hass, now } = makeHass($('sample').value, { variant: $('variant').value, dark, language: $('lang').value, timeFormat: $('time').value });
+    fixed = now;
+    card.hass = hass;
+  }
+  for (const id of ['sample', 'variant', 'dark', 'lang', 'time', 'width', 'hours']) $(id).addEventListener('input', apply);
+  const params = new URLSearchParams(location.search);
+  if (params.has('shot')) document.querySelector('.controls').style.display = 'none';
+  for (const [k, v] of params) { const el = $(k); if (el) { if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; } }
+  apply();
+  window.apply = apply;
+</script>
+</body>
+</html>
