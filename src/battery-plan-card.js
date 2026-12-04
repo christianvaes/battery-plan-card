@@ -36,7 +36,9 @@ const CSS = `
   :host { display: block; }
   ha-card { display: flex; flex-direction: column; height: 100%; }
   .card-header { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ha-space-2, 8px); }
-  .card-header.compact { padding: var(--ha-space-3, 12px) var(--ha-space-4, 16px) 0; justify-content: flex-end; }
+  /* without a title only the update time: its own line, and the bottom padding takes up the -8px that ha-card gives
+     the content after a header, so the info line never slides under it */
+  .card-header.compact { padding: var(--ha-space-3, 12px) var(--ha-space-4, 16px) var(--ha-space-2, 8px); justify-content: flex-end; }
   .updated { font-size: var(--ha-font-size-m, 14px); letter-spacing: normal; color: var(--secondary-text-color); white-space: nowrap; }
   .updated.stale { color: var(--warning-color, #ffa600); }
   .info { margin: 0 0 var(--ha-space-2, 8px); height: 40px; display: flex; flex-direction: column; justify-content: center; cursor: pointer;

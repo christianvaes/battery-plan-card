@@ -14,7 +14,7 @@ whether your Zendure battery charges from the grid, supplies the house, saves it
 on sun, with the price, the solar forecast and the expected charge.
 
 The card only draws what the automation writes. Install the automation first, without it the card
-only shows a message. In Dutch the card is called "Accuplan".
+only shows a message. In Dutch the card is called "Batterijplan".
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/card-dark.png">
@@ -84,7 +84,7 @@ All optional.
 
 | option | default | what it does |
 |---|---|---|
-| `title` | none | the title of the card. A new card gets Battery plan or Accuplan, clear it for none |
+| `title` | none | the title of the card. A new card gets Battery plan or Batterijplan, clear it for none |
 | `helper` | `input_text.accu_verwachting` | another text helper, if you renamed it |
 | `battery_soc` | `sensor.zendure_2400_ac_laadpercentage` | the battery charge sensor, for the charge of now |
 | `solar_today` | found by itself | the Solcast forecast sensor for today |

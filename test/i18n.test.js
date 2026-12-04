@@ -4,13 +4,13 @@ import { t, KEYS, TEXT } from '../src/i18n.js';
 import { STANDS } from '../src/plan.js';
 
 test('Dutch and English titles', () => {
-  assert.equal(t('nl', 'title'), 'Accuplan');
+  assert.equal(t('nl', 'title'), 'Batterijplan');
   assert.equal(t('en', 'title'), 'Battery plan');
 });
 
 test('an unknown or regional language falls back sensibly', () => {
   assert.equal(t('de', 'title'), 'Battery plan');
-  assert.equal(t('nl-BE', 'title'), 'Accuplan');
+  assert.equal(t('nl-BE', 'title'), 'Batterijplan');
   assert.equal(t(undefined, 'title'), 'Battery plan');
 });
 
