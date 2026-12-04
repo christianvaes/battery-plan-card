@@ -41,7 +41,8 @@ You need:
 
 - A Zendure battery with the [Zendure zenSDK package](https://github.com/Gielz1986/Zendure-HA-zenSDK) by Gielz1986.
 - The automation [`accu_dagplan_en_bijplan.yaml`](https://github.com/christianvaes/home-assistant/blob/main/automations/accu_dagplan_en_bijplan.yaml),
-  version 20261204.2 or later.
+  version 20261204 or later. A copy of 20261204 from before 4 December 2026 23:00 still writes the
+  old plan, the card then asks you to update.
 - [Nordpool](https://github.com/custom-components/nordpool/) with prices per quarter hour.
 - [Solcast](https://github.com/BJReplay/ha-solcast-solar), optional.
 - Home Assistant 2026.11.0 or newer. On older versions, use HACS.
@@ -55,7 +56,7 @@ You need:
 2. Create a text helper under *Settings → Devices & services → Helpers → Create helper → Text*.
    Name it **Accu verwachting** and set the maximum length to **255**. The name is Dutch, like the
    automation. It gives the entity `input_text.accu_verwachting`.
-3. Paste the automation, version 20261204.2 or later. Within 15 minutes the helper holds a plan.
+3. Paste the automation, version 20261204 or later. Within 15 minutes the helper holds a plan.
 4. Add the card to a dashboard. It has a visual editor. The shortest YAML:
 
 ```yaml
