@@ -41,8 +41,7 @@ You need:
 
 - A Zendure battery with the [Zendure zenSDK package](https://github.com/Gielz1986/Zendure-HA-zenSDK) by Gielz1986.
 - The automation [`accu_dagplan_en_bijplan.yaml`](https://github.com/christianvaes/home-assistant/blob/main/automations/accu_dagplan_en_bijplan.yaml),
-  version 20261204 or later. A copy of 20261204 from before 4 December 2026 23:00 still writes the
-  old plan, the card then asks you to update.
+  version 20261204 or later.
 - [Nordpool](https://github.com/custom-components/nordpool/) with prices per quarter hour.
 - [Solcast](https://github.com/BJReplay/ha-solcast-solar), optional.
 - Home Assistant 2026.11.0 or newer. On older versions, use HACS.
