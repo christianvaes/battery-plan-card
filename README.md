@@ -26,10 +26,11 @@ Features:
 - **Price chart** with a bar per quarter hour in the colour of what the battery does, and per day the
   charge limit: the price of the most expensive quarter it charges from the grid.
 - **Sun chart** with the solar power the plan counts on and the range of the Solcast forecast, and a
-  **charge chart** with the expected charge. The charge of now comes from the battery itself.
+  **charge chart** with the expected charge, and a dot with the charge it reaches at the end of each
+  charge block. The charge of now comes from the battery itself.
 - **What is coming in one line**, for example "charges tomorrow 03:00–06:00 to 48 % · full 12:30 · empty 21:45".
-  It also says when the Zendure package will not charge from the grid because the spread is too low, and that
-  the prices for tomorrow come around 13:00.
+  It also says when the Zendure package will not charge from the grid because the price spread is too low, and
+  that the plan for tomorrow follows after 13:00.
 - **Why it saves or sends sun to the grid:** for a quarter in which the battery keeps its charge, the
   card shows the more expensive block it keeps it for. For a quarter in which solar goes to the grid,
   it shows when the battery fills up on sun later that day.

@@ -44,6 +44,12 @@ test('empty is the start of the first leeg quarter', () => {
   assert.equal(emptyAt(series(['levert'], [40])), null);
 });
 
+test('when it is empty now, empty is the next time it runs empty after charging', () => {
+  assert.equal(emptyAt(series(['leeg', 'leeg', 'laden', 'levert', 'leeg'], [10, 10, 14, 11, 10])), T0 + 4 * Q);
+  assert.equal(emptyAt(series(['leeg', 'leeg'], [10, 10])), null, 'empty all the time: the info line says so');
+  assert.equal(emptyAt(series(['leeg', 'laden', 'levert'], [10, 14, 12])), null);
+});
+
 test('a spaart quarter saves for the next block it supplies at a higher price', () => {
   const s = series(['spaart', 'spaart', 'levert', 'levert', 'spaart'], [60, 60, 58, 56, 56], [0.22, 0.24, 0.31, 0.38, 0.2]);
   assert.deepEqual(saveFor(s, 0), { start: T0 + 2 * Q, end: T0 + 4 * Q, price: 0.38 });
@@ -57,22 +63,27 @@ test('a supply block that is not more expensive is no reason to save', () => {
 });
 
 const st = (v) => ({ state: String(v) });
-test('a spread below the minimum blocks grid charging that day', () => {
-  const states = {
-    'sensor.dynamisch_spread_indicatie_nom': st(18), 'sensor.dynamisch_spread_indicatie_nom_morgen': st(32.9),
-    'input_number.dynamisch_minimale_spread': st(25),
-  };
-  assert.deepEqual(spreadNotes(states, { today: true, tomorrow: true }), [{ day: 'today', spread: 18, min: 25 }]);
+const NOW = T0;
+// the package's cheap quarters: start/end iso, goedkoop ja or nee
+const q = (h, ja) => ({ start: new Date(NOW + h * 3600000).toISOString(), end: new Date(NOW + h * 3600000 + Q).toISOString(), goedkoop: ja ? 'ja' : 'nee' });
+const cheap = (today, tomorrow) => ({ 'sensor.dynamisch_goedkoopste_periode': { state: 'Nee', attributes: { raw_today: today, raw_tomorrow: tomorrow } } });
+const spreads = (today, tomorrow) => ({
+  'sensor.dynamisch_spread_indicatie_nom': st(today), 'sensor.dynamisch_spread_indicatie_nom_morgen': st(tomorrow),
+  'input_number.dynamisch_minimale_spread': st(25),
 });
 
-test('no note for a day the plan does not show, or without the package sensors', () => {
-  const states = {
-    'sensor.dynamisch_spread_indicatie_nom': st(10), 'sensor.dynamisch_spread_indicatie_nom_morgen': st(10),
-    'input_number.dynamisch_minimale_spread': st(25),
-  };
-  assert.deepEqual(spreadNotes(states, { today: true, tomorrow: false }), [{ day: 'today', spread: 10, min: 25 }]);
-  assert.deepEqual(spreadNotes({}, { today: true, tomorrow: true }), []);
-  assert.deepEqual(spreadNotes({ ...states, 'input_number.dynamisch_minimale_spread': st('unknown') }, { today: true, tomorrow: true }), []);
+test('a spread below the minimum blocks grid charging in cheap quarters still to come', () => {
+  const states = { ...spreads(18, 32.9), ...cheap([q(2, true)], [q(8, true)]) };
+  assert.deepEqual(spreadNotes(states, NOW), [{ day: 'today', spread: 18, min: 25 }]);
+  const pa = { ...spreads(0, 20.8), ...cheap([q(1, false)], [q(7, true)]) };
+  assert.deepEqual(spreadNotes(pa, NOW), [{ day: 'tomorrow', spread: 20.8, min: 25 }]);
+});
+
+test('no note without cheap quarters to come: it would not charge anyway', () => {
+  assert.deepEqual(spreadNotes({ ...spreads(0, 20), ...cheap([q(1, false)], []) }, NOW), [], 'no cheap quarters (X is 0)');
+  assert.deepEqual(spreadNotes({ ...spreads(10, 30), ...cheap([q(-2, true)], []) }, NOW), [], 'the cheap quarters are over');
+  assert.deepEqual(spreadNotes(spreads(10, 10), NOW), [], 'without the package sensor');
+  assert.deepEqual(spreadNotes({ ...spreads(10, 10), ...cheap([q(2, true)], []), 'input_number.dynamisch_minimale_spread': st('unknown') }, NOW), []);
 });
 
 test('sun to the grid: the next block in which it charges on sun', () => {

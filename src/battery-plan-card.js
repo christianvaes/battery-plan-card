@@ -10,7 +10,7 @@ import { local } from './tz.js';
 import { pickMessage, isStale, WAIT } from './messages.js';
 import { cardTitle, checkConfig, configForm } from './config.js';
 import { isTouch } from './input.js';
-import { chargeWindows, fullAt, emptyAt, saveFor, sunLater, spreadNotes } from './summary.js';
+import { chargeWindows, fullAt, emptyAt, saveFor, sunLater, spreadNotes, CHEAP } from './summary.js';
 
 Chart.register(BarController, BarElement, LineController, LineElement, PointElement, CategoryScale, LinearScale, Filler);
 
@@ -168,7 +168,7 @@ class BatteryPlanCard extends HTMLElement {
     const waitOver = helperState && !head ? now - Date.parse(helperState.last_changed) > WAIT : false;
     return [helper, helperState, head?.p && s[head.p], solar.today && s[solar.today], solar.tomorrow && s[solar.tomorrow],
       s[this._config.battery_soc || SOC_SENSOR], s['sensor.dynamisch_spread_indicatie_nom'], s['sensor.dynamisch_spread_indicatie_nom_morgen'],
-      s['input_number.dynamisch_minimale_spread'], hass.themes?.darkMode, hass.themes?.theme, hass.language, hass.locale,
+      s['input_number.dynamisch_minimale_spread'], s[CHEAP], hass.themes?.darkMode, hass.themes?.theme, hass.language, hass.locale,
       Math.floor(now / 900000), waitOver];
   }
 
@@ -282,9 +282,10 @@ class BatteryPlanCard extends HTMLElement {
     this._mn = this._days.findIndex((d) => d !== this._days[0]);
     const labels = (narrow) => axisLabels(this._s.t, tz, narrow).map((l) => ({ ...l, text: this._axisText(l.text) }));
     this._axis = { wide: labels(false), narrow: labels(true) };
+    this._windows = chargeWindows(this._s);
     this._sel = -1;
     this._legend();
-    this._summary(priceAttrs);
+    this._summary(priceAttrs, now);
     this._info();
     this._charts_();
     this._updateBadge(now);
@@ -318,10 +319,10 @@ class BatteryPlanCard extends HTMLElement {
   }
 
   // One line with what is coming: the charge window, full, empty, and why it will not charge.
-  _summary(priceAttrs) {
+  _summary(priceAttrs, now) {
     const s = this._s;
     const items = [];
-    const windows = chargeWindows(s);
+    const windows = this._windows;
     if (windows.length) {
       // "tomorrow" in front of a window that starts on another day than the one before it
       let day = this._today;
@@ -338,11 +339,11 @@ class BatteryPlanCard extends HTMLElement {
     const empty = emptyAt(s);
     if (empty) items.push([empty, this._txt('sum_empty', { time: this._dayTime(empty + 1) })]);
     const texts = items.sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-    const days = { today: this._days.includes(this._today), tomorrow: this._days.some((d) => d !== this._today) };
-    for (const n of spreadNotes(this._hass.states, days)) {
+    for (const n of spreadNotes(this._hass.states, now)) {
       const pct = (v) => this._num(v, Number.isInteger(v) ? 0 : 1); // 24.6 must not read as 25
       texts.push(this._txt('sum_no_charge', { day: this._txt(n.day), spread: pct(n.spread), min: pct(n.min) }));
     }
+    // before the prices for tomorrow: the plan for tomorrow follows at the first hourly run after they come
     if (!(priceAttrs?.raw_tomorrow || []).length) texts.push(this._txt('sum_prices_tomorrow', { time: this._clock(13, 0) }));
     this._el.summary.textContent = texts.join(' · ');
     this._el.summary.hidden = texts.length === 0;
@@ -458,6 +459,22 @@ class BatteryPlanCard extends HTMLElement {
             drawn.push([left, left + w]);
             c.textAlign = 'left';
             c.fillText(l.text, left, y);
+          }
+        }
+        if (kind === 'soc') {
+          // the charge at the end of each charge block: a dot on the line with the percentage above it,
+          // below it when the line runs near the top
+          c.font = `500 11px ${family}`;
+          c.textAlign = 'center';
+          for (const w of card._windows) {
+            const i = Math.round((w.end - s.t[0]) / 900000) - 1;
+            if (i < 0 || i >= n) continue;
+            const x = xs.getPixelForValue(i);
+            const y = ch.scales.y.getPixelForValue(s.soc[i]);
+            c.fillStyle = card._color('laden');
+            c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill();
+            c.fillStyle = ink;
+            c.fillText(`${s.soc[i]} %`, x, y - 8 < a.top + 10 ? y + 16 : y - 8);
           }
         }
         if (kind === 'sun' && card._factor < 1) {

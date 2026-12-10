@@ -16,7 +16,14 @@ export function makeHass(sample, { variant = 'ok', dark = false, language = 'nl'
   if (variant === 'negative') {
     rawTomorrow = rawTomorrow.map((q, i) => ({ ...q, value: i > 50 && i < 58 ? -0.04 : q.value }));
   }
+  // the package's cheap quarters: the quarters in which the plan charges from the grid
+  const head = s.helper.slice(0, s.helper.indexOf('|q='));
+  const start = Date.parse(head.split('|').find((f) => f.startsWith('s=')).slice(2));
+  const laden = new Set([...s.helper.slice(s.helper.indexOf('|q=') + 3)]
+    .map((c, i) => [Math.floor((c.codePointAt(0) - 19968) / 101), start + i * 900000]).filter(([st]) => st === 0).map(([, t]) => t));
+  const cheapList = (list) => list.map((q) => ({ ...q, goedkoop: laden.has(Date.parse(q.start)) ? 'ja' : 'nee' }));
   const states = {
+    'sensor.dynamisch_goedkoopste_periode': { state: 'Nee', attributes: { raw_today: cheapList(rawToday), raw_tomorrow: cheapList(rawTomorrow) } },
     [HELPER]: { entity_id: HELPER, state: s.helper, attributes: { max: 255, friendly_name: 'Accu verwachting' }, last_changed: updated, last_updated: updated },
     [PRICE]: { entity_id: PRICE, state: '0.25', attributes: { raw_today: rawToday, raw_tomorrow: rawTomorrow }, last_updated: updated },
     'sensor.zendure_2400_ac_laadpercentage': { entity_id: 'sensor.zendure_2400_ac_laadpercentage', state: String(liveSoc), attributes: {}, last_updated: updated },

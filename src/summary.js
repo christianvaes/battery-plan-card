@@ -24,9 +24,15 @@ export function fullAt(s, max = 100) {
   return i < 0 ? null : s.t[i] + QUARTER;
 }
 
-// When the battery is expected to be empty: the start of the first leeg quarter.
+// When the battery is expected to be empty: the start of the first leeg quarter. When it is empty now,
+// the next time it runs empty after it has had charge again (the info line already says it is empty now).
 export function emptyAt(s) {
-  const i = s.stand.indexOf('leeg');
+  let from = 0;
+  if (s.stand[0] === 'leeg') {
+    from = s.stand.findIndex((st) => st !== 'leeg');
+    if (from < 0) return null;
+  }
+  const i = s.stand.indexOf('leeg', from);
   return i < 0 ? null : s.t[i];
 }
 
@@ -57,17 +63,21 @@ export function sunLater(s, i, days) {
 }
 
 const SPREAD = { today: 'sensor.dynamisch_spread_indicatie_nom', tomorrow: 'sensor.dynamisch_spread_indicatie_nom_morgen' };
+export const CHEAP = 'sensor.dynamisch_goedkoopste_periode';
+const CHEAP_ATTR = { today: 'raw_today', tomorrow: 'raw_tomorrow' };
 const MIN_SPREAD = 'input_number.dynamisch_minimale_spread';
 
-// Days on which the package will not charge from the grid because the spread is below the minimum.
-// days: which days the plan shows, e.g. { today: true, tomorrow: false }.
-export function spreadNotes(states, days) {
+// Days on which the package will not charge from the grid because the spread is below the minimum, while it
+// has cheap quarters still to come that day. Without such quarters it would not charge anyway, so no note.
+export function spreadNotes(states, now) {
   const min = Number.parseFloat(states[MIN_SPREAD]?.state);
   if (!Number.isFinite(min)) return [];
   const notes = [];
   for (const day of ['today', 'tomorrow']) {
     const spread = Number.parseFloat(states[SPREAD[day]]?.state);
-    if (days[day] && Number.isFinite(spread) && spread < min) notes.push({ day, spread, min });
+    const cheap = (states[CHEAP]?.attributes?.[CHEAP_ATTR[day]] || [])
+      .some((q) => q?.goedkoop === 'ja' && Date.parse(q.end) > now);
+    if (cheap && Number.isFinite(spread) && spread < min) notes.push({ day, spread, min });
   }
   return notes;
 }
