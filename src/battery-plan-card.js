@@ -10,7 +10,7 @@ import { local } from './tz.js';
 import { pickMessage, isStale, WAIT } from './messages.js';
 import { cardTitle, checkConfig, configForm } from './config.js';
 import { isTouch } from './input.js';
-import { chargeWindows, fullAt, emptyAt, saveFor, sunLater, spreadNotes, CHEAP } from './summary.js';
+import { chargeWindows, chargeTops, fullAt, emptyAt, saveFor, sunLater, spreadNotes, CHEAP } from './summary.js';
 
 Chart.register(BarController, BarElement, LineController, LineElement, PointElement, CategoryScale, LinearScale, Filler);
 
@@ -282,7 +282,7 @@ class BatteryPlanCard extends HTMLElement {
     this._mn = this._days.findIndex((d) => d !== this._days[0]);
     const labels = (narrow) => axisLabels(this._s.t, tz, narrow).map((l) => ({ ...l, text: this._axisText(l.text) }));
     this._axis = { wide: labels(false), narrow: labels(true) };
-    this._windows = chargeWindows(this._s);
+    this._tops = chargeTops(this._s);
     this._sel = -1;
     this._legend();
     this._summary(priceAttrs, now);
@@ -322,7 +322,7 @@ class BatteryPlanCard extends HTMLElement {
   _summary(priceAttrs, now) {
     const s = this._s;
     const items = [];
-    const windows = this._windows;
+    const windows = chargeWindows(s);
     if (windows.length) {
       // "tomorrow" in front of a window that starts on another day than the one before it
       let day = this._today;
@@ -462,19 +462,27 @@ class BatteryPlanCard extends HTMLElement {
           }
         }
         if (kind === 'soc') {
-          // the charge at the end of each charge block: a dot on the line with the percentage above it,
-          // below it when the line runs near the top
+          // the top of each charge moment: a dot in the colour of what brought it there, with the percentage
+          // above it (below it near the top). A label that would touch the one before it is left out.
           c.font = `500 11px ${family}`;
           c.textAlign = 'center';
-          for (const w of card._windows) {
-            const i = Math.round((w.end - s.t[0]) / 900000) - 1;
-            if (i < 0 || i >= n) continue;
-            const x = xs.getPixelForValue(i);
-            const y = ch.scales.y.getPixelForValue(s.soc[i]);
-            c.fillStyle = card._color('laden');
+          let right = -Infinity;
+          for (const top of card._tops) {
+            const x = xs.getPixelForValue(top.i);
+            const y = ch.scales.y.getPixelForValue(top.soc);
+            c.fillStyle = card._color(top.stand);
             c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill();
+            const text = `${top.soc} %`;
+            const w = c.measureText(text).width;
+            if (x - w / 2 < right + 6) continue;
+            right = x + w / 2;
+            // above the dot when it fits in the canvas, else below; a halo in the card colour keeps it readable on the line
+            const ty = y - 19 >= 0 ? y - 8 : y + 16;
+            c.lineWidth = 3; c.lineJoin = 'round';
+            c.strokeStyle = card._css('--ha-card-background', card._css('--card-background-color', dark ? '#1c1c1c' : '#fff'));
+            c.strokeText(text, x, ty);
             c.fillStyle = ink;
-            c.fillText(`${s.soc[i]} %`, x, y - 8 < a.top + 10 ? y + 16 : y - 8);
+            c.fillText(text, x, ty);
           }
         }
         if (kind === 'sun' && card._factor < 1) {

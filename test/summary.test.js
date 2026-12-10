@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chargeWindows, fullAt, emptyAt, saveFor, sunLater, spreadNotes } from '../src/summary.js';
+import { chargeWindows, chargeTops, fullAt, emptyAt, saveFor, sunLater, spreadNotes } from '../src/summary.js';
 
 const Q = 900000;
 const T0 = Date.parse('2026-12-04T20:00:00+01:00');
@@ -97,4 +97,22 @@ test('sun to the grid: the next block in which it charges on sun', () => {
 test('sun to the grid has no reason from a sun block on another day', () => {
   const s = series(['zon_net', 'levert', 'zon'], [100, 99, 100]);
   assert.equal(sunLater(s, 0, ['2026-12-04', '2026-12-04', '2026-12-05']), null);
+});
+
+test('a dot on the top of each charge moment, grid and sun together, in the colour of what brought it there', () => {
+  // grid 10 -> 50, an hour of spaart, sun 50 -> 80: one moment, top on the sun
+  const s = series(['laden', 'laden', 'spaart', 'spaart', 'zon', 'zon', 'levert'], [30, 50, 50, 50, 65, 80, 78]);
+  assert.deepEqual(chargeTops(s), [{ i: 5, soc: 80, stand: 'zon' }]);
+});
+
+test('the top is the first quarter it reaches its highest charge, as "full" in the summary', () => {
+  const s = series(['levert', 'zon', 'zon', 'zon', 'zon'], [60, 80, 100, 100, 100]);
+  assert.deepEqual(chargeTops(s), [{ i: 2, soc: 100, stand: 'zon' }]);
+});
+
+test('no dot for a rise of less than 5 points, separate moments more than an hour apart', () => {
+  const stands = ['laden', 'levert', 'levert', 'levert', 'levert', 'levert', 'zon', 'levert'];
+  assert.deepEqual(chargeTops(series(stands, [12, 11, 10, 9, 8, 7, 9, 8])), [], 'grid +2 and sun +2');
+  // the first moment starts now, so it rises from the charge of now: nothing to see. The sun later adds 15 points
+  assert.deepEqual(chargeTops(series(stands, [30, 29, 28, 27, 26, 25, 40, 39])), [{ i: 6, soc: 40, stand: 'zon' }]);
 });

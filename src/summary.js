@@ -16,6 +16,33 @@ export function chargeWindows(s) {
   return windows.slice(0, 3);
 }
 
+// The tops of the charge line: per charge moment (laden and zon quarters at most an hour apart) the first
+// quarter with its highest charge, when that is at least MIN_RISE points above the charge just before it.
+// stand: what brought it there, laden or zon. i: the index of that quarter.
+const MIN_RISE = 5;
+export function chargeTops(s) {
+  const tops = [];
+  let start = -1;
+  let last = -Infinity;
+  const close = (end) => {
+    if (start < 0) return;
+    let top = start;
+    for (let j = start; j <= end; j++) if (s.soc[j] > s.soc[top]) top = j;
+    const before = start > 0 ? s.soc[start - 1] : s.soc[0];
+    if (s.soc[top] - before >= MIN_RISE) tops.push({ i: top, soc: s.soc[top], stand: s.stand[top] });
+  };
+  s.stand.forEach((stand, i) => {
+    if (stand !== 'laden' && stand !== 'zon') return;
+    if (i - last > GAP) {
+      close(last);
+      start = i;
+    }
+    last = i;
+  });
+  close(last);
+  return tops;
+}
+
 // When the battery is expected to be full: the end of the first quarter that ends at the maximum charge
 // the automation uses (m in the helper). Nothing when it is already full now (the first value is the live charge).
 export function fullAt(s, max = 100) {
