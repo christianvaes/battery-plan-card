@@ -110,6 +110,8 @@ All optional.
   for example "sun 1.0 kW (Solcast 1.2)".
 - The light band around the sun line is the range of the forecast, from the low to the high estimate
   of Solcast.
+- A dot on the charge line marks how full the battery gets at the top of each charge moment, blue
+  when it comes from the grid, yellow when it comes from the sun. Rises of less than 5 points get no dot.
 - "Full" is the maximum charge set in the zenSDK package, also when that is below 100 %.
 - Point at or drag over the charts to see a quarter. With a mouse it goes back to now when you leave
   the charts. On a phone, tap the line above the charts or wait 8 seconds.
